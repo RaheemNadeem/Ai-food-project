@@ -1,0 +1,200 @@
+// Minimal Prisma schema for Sultan Food restaurant ordering
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  STAFF
+}
+
+enum OrderStatus {
+  DRAFT
+  PLACED
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      UserRole @default(STAFF)
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  ordersCreated      Order[]             @relation("OrderCreatedBy")
+  orderStatusEvents  OrderStatusEvent[]
+}
+
+model MenuCategory {
+  id        String     @id @default(cuid())
+  name      String
+  sortOrder Int        @default(0)
+  isActive  Boolean    @default(true)
+
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  items     MenuItem[]
+
+  @@index([sortOrder])
+}
+
+model MenuItem {
+  id           String   @id @default(cuid())
+  categoryId   String
+  name         String
+  description  String?
+  priceCents   Int
+  isActive     Boolean  @default(true)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  category     MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  // Relations
+  orderItems        OrderItem[]
+  modifierGroups    MenuItemModifierGroup[]
+
+  @@index([categoryId])
+  @@index([isActive])
+}
+
+model ModifierGroup {
+  id           String   @id @default(cuid())
+  name         String
+  minSelect    Int      @default(0)
+  maxSelect    Int      @default(1)
+  isRequired   Boolean  @default(false)
+  isActive     Boolean  @default(true)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  options      ModifierOption[]
+  items        MenuItemModifierGroup[]
+}
+
+model ModifierOption {
+  id              String   @id @default(cuid())
+  groupId         String
+  name            String
+  priceDeltaCents Int      @default(0)
+  isActive        Boolean  @default(true)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  group           ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  // Relations
+  orderItemModifiers OrderItemModifier[]
+
+  @@index([groupId])
+}
+
+// Join table: which modifier groups apply to which menu items
+model MenuItemModifierGroup {
+  menuItemId      String
+  modifierGroupId String
+  sortOrder       Int      @default(0)
+
+  menuItem        MenuItem      @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  modifierGroup   ModifierGroup @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
+
+  @@id([menuItemId, modifierGroupId])
+  @@index([modifierGroupId])
+  @@index([sortOrder])
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  status        OrderStatus @default(DRAFT)
+
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  createdById   String?
+  createdBy     User?       @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  // Optional minimal customer fields
+  customerName  String?
+  notes         String?
+
+  items         OrderItem[]
+  statusEvents  OrderStatusEvent[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id              String   @id @default(cuid())
+  orderId         String
+  menuItemId      String
+
+  // Snapshots to preserve historical menu data
+  nameSnapshot    String
+  basePriceCents  Int
+
+  quantity        Int      @default(1)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem        MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+
+  modifiers       OrderItemModifier[]
+
+  @@index([orderId])
+  @@index([menuItemId])
+}
+
+model OrderItemModifier {
+  id                 String   @id @default(cuid())
+  orderItemId        String
+  modifierOptionId   String
+
+  // Snapshots to preserve historical option data
+  nameSnapshot       String
+  priceDeltaCents    Int      @default(0)
+
+  quantity           Int      @default(1)
+
+  orderItem          OrderItem       @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  modifierOption     ModifierOption  @relation(fields: [modifierOptionId], references: [id], onDelete: Restrict)
+
+  @@index([orderItemId])
+  @@index([modifierOptionId])
+}
+
+model OrderStatusEvent {
+  id           String      @id @default(cuid())
+  orderId      String
+
+  fromStatus   OrderStatus?
+  toStatus     OrderStatus
+
+  changedAt    DateTime    @default(now())
+  changedById  String?
+
+  order        Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy    User?       @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([changedAt])
+}

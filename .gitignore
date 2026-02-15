@@ -1,0 +1,12 @@
+node_modules
+.next
+.env
+.env.*
+.DS_Store
+coverage
+
+# Build outputs
+apps/api/dist
+
+# Local databases
+packages/db/prisma/dev.db

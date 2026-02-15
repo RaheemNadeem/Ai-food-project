@@ -1,0 +1,17 @@
+{
+  "name": "sultan-food",
+  "private": true,
+  "packageManager": "npm@10",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm -w apps/api run dev & npm -w apps/web run dev",
+    "dev:web": "npm -w apps/web run dev",
+    "dev:api": "npm -w apps/api run dev",
+    "db:generate": "npm -w packages/db run generate",
+    "db:migrate": "npm -w packages/db run migrate",
+    "db:seed": "npm -w packages/db run seed"
+  }
+}
